@@ -50,6 +50,7 @@
     if (o.after) o.after(g, cx, cy, rx, ry);
   };
 
+  GS.malen = { grad, rad, ell, poly, varnish, portrait };
   P.gruender = (g, w, h, v) => { portrait(g, w, h, { bg: '#6a5a3a', turn: v === 1 ? .85 : -.85, gone: v === 2, chair: true, beard: true, hair: '#8c8476', coat: '#15161c', coat2: '#3b3e48', collar: 'white', chain: true }); varnish(g, w, h, 1); };
   P.dame = (g, w, h, v) => { portrait(g, w, h, { bg: '#3f4a38', curtain: '#4d1a18', turn: v ? -.9 : .9, eyes: 'offen', hair: '#5a2d14', hairBack: true, coat: '#1d3b3a', coat2: '#4a7a70', collar: 'ruff', skin: '#e6c4a0', shade: '#a87552', mouth: 'froh' }); varnish(g, w, h, 2); };
   P.kaufmann = (g, w, h, v) => { portrait(g, w, h, { bg: '#5a3d26', turn: v ? 0 : -.5, eyes: v ? 'leer' : 'offen', skin: v ? '#ddd8c8' : '#d3a57c', shade: v ? '#8f8b7d' : '#7a4c30', hat: true, hair: '#1f130c', beard: true, coat: '#201311', coat2: '#5b3327', collar: 'white', mouth: 'x' }); varnish(g, w, h, 3); };

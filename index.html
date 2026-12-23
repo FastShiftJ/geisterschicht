@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Geisterschicht</title>
-<meta name="claude:search" content="Geisterschicht ist ein Browserspiel von Fast-Shift_J Studios: Als Nachtwache in einem alten Museum beobachtest du von 0 bis 6 Uhr sechs Überwachungskameras, findest Veränderungen und meldest sie nach Raum und Art. Dunkle 3D-Räume mit Kamerarauschen, Funkpult in Petrol und Orange. Suchbild- und Gruselspiel, Anomalie-Spiel, spooky observation game, find the difference.">
+<meta name="claude:search" content="Geisterschicht ist ein Browserspiel von Fast-Shift_J Studios: Als Nachtwache in Museum, Hotel und Aquarium beobachtest du sechs Überwachungskameras, findest Veränderungen, startest gestörte Kameras neu und vertreibst einen Geist mit Licht. Mit Geschichte in fünf Nächten, Sammelbuch und Endlos-Modus. Dunkle 3D-Räume mit Kamerarauschen, Funkpult in Petrol und Orange. Suchbild- und Gruselspiel, Anomalie-Spiel, spooky observation game, find the difference.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1716">
 <link rel="stylesheet" href="css/style.css">
@@ -22,6 +22,12 @@
       <button class="pfeil links" id="zurueck" aria-label="Vorherige Kamera"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
       <button class="pfeil rechts" id="weiter" aria-label="Nächste Kamera"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
       <button class="archiv" id="archiv"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4zM8 4h8v3M9 13a3 3 0 1 0 6 0 3 3 0 0 0-6 0"/></svg><span>Archivbild</span> <b id="archivN">3</b></button>
+      <button class="licht" id="licht" aria-pressed="false" hidden><i id="akku"></i><svg viewBox="0 0 24 24"><path d="M9 3h6v4l-1.500 3v11h-3V10L9 7zM9 7h6M3 4l3 1.500M3 9h3M21 4l-3 1.500M21 9h-3"/></svg><span>Licht</span></button>
+      <div class="ausfall" id="ausfall" role="alertdialog" aria-labelledby="ausTitel" hidden>
+        <p id="ausTitel">Kein Signal</p>
+        <button class="neustart" id="neustart"><i id="neuBalken"></i><span id="neuText">Kamera neu starten</span></button>
+        <div class="sicherungen" id="sicherungen"></div>
+      </div>
     </div>
     <p class="funk" id="funk" role="status" aria-live="polite"></p>
   </section>
@@ -48,17 +54,27 @@
   <div class="inhalt">
     <p class="studio">Fast-Shift_J Studios</p>
     <h1>Geisterschicht</h1>
-    <p class="vor">Nachtwache im alten Museum. Sechs Kameras, sechs Stunden, und etwas ist nicht mehr an seinem Platz.</p>
+    <p class="vor">Nachtwache in alten Häusern. Sechs Kameras, sechs Stunden, und etwas ist nicht mehr an seinem Platz.</p>
     <div class="laden" id="laden"><p>Kameras werden verbunden</p><div><i id="ladeBalken"></i></div></div>
     <div class="start" id="start" hidden>
-      <ul class="regeln">
-        <li>Präg dir die Räume ein. Zu Beginn ist noch alles, wie es sein soll.</li>
-        <li>Dreht sich eine Statue, ändert sich ein Bild, fehlt etwas oder steht dort jemand? Wähl Raum und Art und melde es.</li>
-        <li>Bei vier ungemeldeten Veränderungen zur selben Zeit ist die Nacht verloren.</li>
-      </ul>
-      <fieldset class="nacht"><legend>Wie wird die Nacht?</legend><div id="stufen"></div><p id="best"></p></fieldset>
+      <div class="modi" id="modi" role="group" aria-label="Spielart"></div>
+      <div class="wahl">
+        <div id="wNaechte" class="reihe fuenf" role="group" aria-label="Nacht"></div>
+        <div id="wOrte" class="reihe" role="group" aria-label="Ort"></div>
+        <div id="wStufen" class="reihe" role="group" aria-label="Schwierigkeit"></div>
+        <p id="hinweis"></p>
+      </div>
       <div id="platzTitel"></div>
-      <button class="gross" id="los">Schicht beginnen</button>
+      <div class="los"><button class="gross" id="los"><i id="losBalken"></i><span id="losText">Schicht beginnen</span></button><button class="zweit" id="buchAuf">Sammelbuch <b id="buchZahl"></b></button></div>
+      <details class="hilfe"><summary>So geht’s</summary>
+        <ul class="regeln">
+          <li>Präg dir die Räume ein. Zu Beginn ist noch alles, wie es sein soll.</li>
+          <li>Dreht sich eine Figur, ändert sich ein Bild, fehlt etwas oder steht dort jemand? Wähl Raum und Art und melde es.</li>
+          <li>Bei vier ungemeldeten Veränderungen zur selben Zeit ist die Nacht verloren.</li>
+          <li>Fällt eine Kamera oder der Strom aus, starte sie im Bild neu. Die Zeit läuft weiter.</li>
+          <li>Der Wanderer leuchtet und geht durch die Räume. Vertreib ihn mit dem Licht.</li>
+        </ul>
+      </details>
     </div>
     <p class="fehler" id="fehler" hidden></p>
   </div>
@@ -67,7 +83,7 @@
 <section class="schirm pausiert" id="pausiert" role="dialog" aria-modal="true" aria-labelledby="pausTitel">
   <div class="karte">
     <h2 id="pausTitel">Kaffeepause</h2>
-    <p>Die Zeit steht still. Im Museum auch.</p>
+    <p>Die Zeit steht still. Alles andere auch.</p>
     <div id="platzPause">
       <div class="optionen" id="optionen">
         <label class="schalter" for="schreck"><span>Schreckmomente</span><input type="checkbox" id="schreck" role="switch"><i></i></label>
@@ -79,6 +95,7 @@
       <div><dt>Wischen, ← →, 1 bis 6</dt><dd>Kamera wechseln</dd></div>
       <div><dt>D, B, F, G</dt><dd>gedreht, Bild, fehlt, Gestalt</dd></div>
       <div><dt>Eingabe, A, M, P</dt><dd>melden, Archivbild, Ton, Pause</dd></div>
+      <div><dt>L, R</dt><dd>Licht, neu starten</dd></div>
     </dl>
     <button class="gross" id="fort">Weiter wachen</button>
     <button class="leise" id="abbruch">Schicht abbrechen</button>
@@ -87,7 +104,7 @@
 
 <section class="schirm ende" id="ende" role="dialog" aria-modal="true" aria-labelledby="endTitel">
   <article class="protokoll">
-    <header><p>Städtisches Museum, Wachdienst</p><h2 id="endTitel">Schichtprotokoll</h2><b class="stempel" id="stempel"></b></header>
+    <header><p><span id="endOrt">Städtisches Museum</span>, Wachdienst</p><h2 id="endTitel">Schichtprotokoll</h2><b class="stempel" id="stempel"></b></header>
     <p class="urteil" id="urteil"></p>
     <dl class="zahlen" id="zahlen"></dl>
     <div id="vergleiche"></div>
@@ -97,11 +114,34 @@
   </article>
 </section>
 
+<section class="schirm ende kapitel" id="kapitel" role="dialog" aria-modal="true" aria-labelledby="kapTitel">
+  <article class="protokoll">
+    <header><p id="kapOrt"></p><h2 id="kapTitel"></h2></header>
+    <div class="erzaehlung" id="kapText"></div>
+    <p class="neu" id="kapNeu"></p>
+    <footer><button class="gross" id="kapLos"><i id="kapBalken"></i><span id="kapLosText">Schicht beginnen</span></button><button class="leise" id="kapZurueck">Zum Startbildschirm</button></footer>
+  </article>
+</section>
+
+<section class="schirm ende" id="buch" role="dialog" aria-modal="true" aria-labelledby="buchTitel">
+  <article class="protokoll">
+    <header><p id="buchStand"></p><h2 id="buchTitel">Sammelbuch</h2></header>
+    <div class="reihe register" id="buchOrte" role="group" aria-label="Ort"></div>
+    <div id="buchSeiten"></div>
+    <footer><button class="gross" id="buchZu">Zurück</button></footer>
+  </article>
+</section>
+
 <script src="lib/three.min.js"></script>
 <script src="js/kit.js"></script>
 <script src="js/figures.js"></script>
+<script src="js/figures2.js"></script>
 <script src="js/paintings.js"></script>
+<script src="js/paintings2.js"></script>
 <script src="js/rooms.js"></script>
+<script src="js/hotel.js"></script>
+<script src="js/aquarium.js"></script>
+<script src="js/story.js"></script>
 <script src="js/camera.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>

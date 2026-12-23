@@ -29,18 +29,42 @@
     whisper: (p, v = 1) => { let t = now(); for (let i = 0; i < 7; i++) { burst(t, R(1500, 3200), 5, .022 * v, .03, R(.05, .14), p, 1.1); t += R(.09, .2); } },
     bones: (p, v = 1) => { let t = now(); for (let i = 0; i < 5; i++) { tone(t, R(700, 1300), .025 * v, .001, .05, { type: 'triangle', pan: p, send: .9 }); t += R(.05, .14); } },
     mouse: (p, v = 1) => { let t = now(); for (let i = 0; i < 12; i++) { burst(t, R(2800, 4200), 5, .016 * v, .001, .02, p + i * .04, .4); t += R(.04, .09); } },
+    lift: (p, v = 1) => { const t = now(); tone(t, 988, .04 * v, .004, 1.1, { pan: p, send: 1 }); burst(t + .5, 200, 3, .06 * v, .2, 1.1, p, .8, 'bandpass', 150); },
+    glass: (p, v = 1) => { const t = now(); for (const [d, f] of [[0, 2300], [.05, 3150], [.21, 2650]]) tone(t + d, f * R(.96, 1.04), .016 * v, .001, .28, { pan: p, send: 1 }); },
+    steam: (p, v = 1) => { burst(now(), 3200, .7, .045 * v, .12, .9, p, .7, 'bandpass', 1800); },
+    bubbles: (p, v = 1) => { let t = now(); for (let i = 0; i < 9; i++) { const f = R(280, 720); tone(t, f, .028 * v, .006, .06, { to: f * 1.8, pan: p, send: .7 }); t += R(.03, .13); } },
+    song: (p, v = 1) => { const t = now(), f = R(120, 170); tone(t, f, .06 * v, .5, 1.5, { to: f * 1.6, pan: p, send: 1.6 }); tone(t + 1.6, f * 1.5, .04 * v, .4, 1.6, { to: f * .8, pan: p, send: 1.6 }); },
     chime: (p, v = 1) => { const t = now(); for (const [f, k] of [[392, 1], [784, .4], [1177, .22]]) tone(t, f, .05 * k * v, .004, 2.4 / (f / 392), { pan: p, send: 1.2 }); },
   };
   A.sounds = S;
   /* Raumklang: Rauschfilter [Frequenz, Güte, Pegel], Brummen [Frequenz, Pegel], Einzelgeräusche, Pause */
-  const ROOMS = [
+  const ORTE = {
+   museum: [
     { n: [240, .7, .05], h: [55, .012], ev: ['creak', 'steps', 'door', 'tick'], gap: [7, 15], clock: true },
     { n: [420, .9, .055], h: [61, .008], ev: ['drip', 'drip', 'whisper', 'steps'], gap: [5, 13] },
     { n: [180, .8, .035], h: [100, .017], ev: ['creak', 'creak', 'steps', 'rustle'], gap: [6, 14] },
     { n: [300, 2.4, .1], h: [48, .02], ev: ['whisper', 'scrape', 'breath'], gap: [8, 17] },
     { n: [350, .8, .06], h: [52, .01], ev: ['bones', 'creak', 'knock'], gap: [6, 14] },
     { n: [150, .7, .05], h: [100, .026], ev: ['mouse', 'knock', 'drip', 'creak'], gap: [5, 12] },
-  ];
+   ],
+   hotel: [
+    { n: [230, .7, .05], h: [55, .012], ev: ['lift', 'steps', 'creak', 'chime'], gap: [7, 15], clock: true },
+    { n: [160, .8, .04], h: [100, .012], ev: ['steps', 'door', 'creak', 'knock'], gap: [5, 12] },
+    { n: [900, .4, .022], h: [50, .014], ev: ['creak', 'rustle', 'breath', 'tick'], gap: [6, 14] },
+    { n: [260, .8, .045], h: [58, .01], ev: ['glass', 'creak', 'glass', 'steps'], gap: [5, 13] },
+    { n: [190, .8, .035], h: [100, .028], ev: ['drip', 'glass', 'mouse', 'knock'], gap: [5, 12] },
+    { n: [120, 1.2, .1], h: [50, .034], ev: ['drip', 'knock', 'scrape', 'steam'], gap: [5, 12] },
+   ],
+   aquarium: [
+    { n: [320, .7, .05], h: [60, .014], ev: ['bubbles', 'steps', 'drip', 'door'], gap: [6, 14] },
+    { n: [140, .9, .11], h: [44, .022], ev: ['bubbles', 'bubbles', 'song', 'drip'], gap: [5, 11] },
+    { n: [420, 1.6, .06], h: [73, .012], ev: ['bubbles', 'whisper', 'song'], gap: [6, 14] },
+    { n: [520, .5, .06], h: [52, .01], ev: ['drip', 'bubbles', 'bones', 'steps'], gap: [5, 12] },
+    { n: [1600, .4, .05], h: [66, .008], ev: ['drip', 'rustle', 'drip', 'creak'], gap: [4, 10] },
+    { n: [110, 1.4, .13], h: [50, .045], ev: ['steam', 'knock', 'scrape', 'bubbles'], gap: [4, 11] },
+   ],
+  };
+  let ROOMS = ORTE.museum, quellen = [];
 
   A.start = () => {
     if (ctx) { ctx.resume(); return; }
@@ -54,11 +78,23 @@
     for (const [f, g] of [[41.2, .11], [55.4, .05], [82.6, .02]]) { const o = ctx.createOscillator(), q = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); o.frequency.value = f; q.gain.value = g; l.frequency.value = R(.04, .11); lg.gain.value = g * .5; l.connect(lg); lg.connect(q.gain); o.connect(q); q.connect(drone); o.start(); l.start(); }
     tense = ctx.createGain(); tense.gain.value = 0; tense.connect(out); for (const f of [207.6, 219.8, 311.4]) { const o = ctx.createOscillator(), q = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; q.gain.value = .022; o.connect(q); q.connect(tense); o.start(); }
     const h = noise(); hissF = filt('highpass', 2600, .5); hiss = ctx.createGain(); hiss.gain.value = .006; h.connect(hissF); hissF.connect(hiss); hiss.connect(out); h.start();
-    amb = ROOMS.map(r => { const g = ctx.createGain(); g.gain.value = 0; g.connect(out); const s = noise(), b = filt('bandpass', r.n[0], r.n[1]), q = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); q.gain.value = r.n[2]; l.frequency.value = R(.05, .13); lg.gain.value = r.n[0] * .4; l.connect(lg); lg.connect(b.frequency); s.connect(b); b.connect(q); q.connect(g); const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = r.h[0]; og.gain.value = r.h[1]; const lp = filt('lowpass', 320); o.connect(lp); lp.connect(og); og.connect(g); s.start(); o.start(); l.start(); return g; });
-    on = true; A.volume(vol); A.room(room); next = now() + 4;
+    raumklang(); on = true; A.volume(vol); A.room(room); next = now() + 4;
   };
+  const raumklang = () => {
+    amb.forEach(g => { g.gain.setTargetAtTime(0, now(), .1); setTimeout(() => g.disconnect(), 700); }); quellen.forEach(s => s.stop(now() + .6)); quellen = [];
+    amb = ROOMS.map(r => { const g = ctx.createGain(); g.gain.value = 0; g.connect(out); const s = noise(), b = filt('bandpass', r.n[0], r.n[1]), q = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); q.gain.value = r.n[2]; l.frequency.value = R(.05, .13); lg.gain.value = r.n[0] * .4; l.connect(lg); lg.connect(b.frequency); s.connect(b); b.connect(q); q.connect(g); const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = r.h[0]; og.gain.value = r.h[1]; const lp = filt('lowpass', 320); o.connect(lp); lp.connect(og); og.connect(g); s.start(); o.start(); l.start(); quellen.push(s, o, l); return g; });
+  };
+  A.place = ort => { if (ROOMS === ORTE[ort]) return; ROOMS = ORTE[ort]; if (on) { raumklang(); A.room(room); } };
   A.volume = v => { vol = v; if (on) out.gain.setTargetAtTime(v * v * 1.5, now(), .08); };
   A.room = i => { room = i; if (on) amb.forEach((g, k) => g.gain.setTargetAtTime(k === i ? 1 : 0, now(), .18)); };
+  /* Störungen, Strom, Licht, Wanderer */
+  let tot = false, summ;
+  A.leer = q => { if (on && q !== tot) { tot = q; hiss.gain.setTargetAtTime(q ? .05 : .006, now(), .06); } };
+  A.strom = an => { if (!on) return; const t = now(); if (an) { tone(t, 48, .16, .3, 1.2, { to: 100, send: .5 }); A.click(); drone.gain.setTargetAtTime(.5, t, .5); } else { tone(t, 100, .2, .01, 1.6, { type: 'sawtooth', to: 26, lp: 500, send: .6 }); burst(t, 900, .8, .18, .002, .12, 0, .6); drone.gain.setTargetAtTime(.15, t, .3); } };
+  A.schalter = () => { if (!on) return; const t = now(); burst(t, 700, 2, .22, .001, .05, 0, .3); tone(t, 140, .12, .002, .09, { to: 80, send: .3 }); };
+  A.licht = an => { if (!on) return; burst(now(), an ? 2600 : 1700, 3, .1, .001, .03, 0, .1); if (an && !summ) { const o = ctx.createOscillator(), g = ctx.createGain(), l = filt('lowpass', 900); o.type = 'sawtooth'; o.frequency.value = 120; g.gain.value = 0; g.gain.setTargetAtTime(.022, now(), .1); o.connect(l); l.connect(g); g.connect(out); o.start(); summ = { o, g }; } else if (!an && summ) { summ.g.gain.setTargetAtTime(0, now(), .05); summ.o.stop(now() + .4); summ = null; } };
+  A.geist = nah => { if (!on) return; const t = now(), v = nah ? 1 : .35, p = R(-.6, .6); for (const f of [233, 247, 370]) tone(t, f, .03 * v, .8, 1.8, { to: f * .94, pan: p, send: 1.6 }); if (nah) S.breath(p, .9); else S.steps(p, .5); };
+  A.vertrieben = () => { if (!on) return; const t = now(); for (const f of [740, 932, 1108]) tone(t, f, .04, .02, 1.4, { to: f * .4, send: 1.4 }); burst(t, 2400, .8, .09, .05, 1.1, 0, 1, 'bandpass', 300); };
   A.hush = q => { if (!ctx) return; if (q) ctx.suspend(); else ctx.resume(); };
   A.tension = k => { if (on) { tense.gain.setTargetAtTime([0, .06, .22, .6, .8][Math.min(4, k)], now(), 1.6); drone.gain.setTargetAtTime(.5 + k * .14, now(), 1.6); } };
 

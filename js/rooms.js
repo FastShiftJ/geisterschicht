@@ -1,4 +1,5 @@
-/* Geisterschicht: die sechs Räume und alles, was sich darin verändern kann. */
+/* Geisterschicht: Raumgerüst für alle Orte und die sechs Räume des Museums.
+   Die Nummern der Veränderungen stehen im Sammelbuch der Spieler: neue nur am Ende eines Raums anhängen. */
 (() => {
   'use strict';
   const T = THREE, K = GS.kit, F = GS.fig, P = GS.art;
@@ -14,7 +15,9 @@
     R.cam = { pos: new T.Vector3(...(o.eye || [s * (o.W / 2 - .55), o.H - .75, o.D / 2 - .55])), look: new T.Vector3(...o.look), fov: o.fov || 58, tint: o.tint, sat: o.sat ?? .62, gain: (o.gain || 1) * 1.45 };
     scene.add(new T.HemisphereLight(o.sky || 0x6f8d96, o.ground || 0x14100c, (o.ambient || .35) * 2.2));
     /* Infrarotstrahler der Kamera: schwaches Licht von vorn, damit Formen lesbar bleiben */
-    const ir = new T.PointLight(o.ir || 0xc4d2d2, o.irPower || 7, 22, 1); ir.position.copy(R.cam.pos); scene.add(ir);
+    const ir = new T.PointLight(o.ir || 0xc4d2d2, o.irPower || 7, 22, 1); ir.position.copy(R.cam.pos); scene.add(ir); R.ir = ir; R.irBase = ir.intensity;
+    /* Weg des wandernden Geistes durch den Raum */
+    R.weg = (o.weg || [[-s * o.W * .3, -o.D * .02], [-s * o.W * .06, -o.D * .16], [s * o.W * .16, -o.D * .3]]).map(p => new T.Vector3(p[0], 0, p[1]));
     R.add = (...c) => { scene.add(...c); return c[0]; };
     R.fix = (...c) => { const g = bake(group(...c)); scene.add(g); return g; };
     R.point = (x, y, z, color, i, dist = 9) => { const l = new T.PointLight(color, i, dist, 1.7); l.position.set(x, y, z); scene.add(l); R.lights.push(l); return l; };
@@ -29,7 +32,7 @@
 
     /* ---------- Veränderungen ---------- */
     const push = (typ, key, text, on, off, target, pad) => {
-      const c = { id: id + '-' + R.changes.length, room: id, typ, key, text, on, off, target, pad: pad || 1 };
+      const c = { id: (o.ort || '') + id + '-' + R.changes.length, room: id, typ, key, text, on, off, target, pad: pad || 1 };
       R.changes.push(c); return c;
     };
     R.turn = (obj, ang, text, key) => { const b = obj.rotation.y; push('dreh', key || obj, text, () => { obj.rotation.y = b + ang; }, () => { obj.rotation.y = b; }, obj); };
@@ -62,6 +65,7 @@
     const c = K.mesh(new T.PlaneGeometry(W, D), o.ceil || K.mat(0x1b1d1c)); c.rotation.x = PI / 2; c.position.y = H; c.castShadow = false;
     const b = wall(W, H, wallMat, o.back); b.position.z = -D / 2;
     const s = wall(D, H, o.sideMat || wallMat, o.side); s.rotation.y = side === 'L' ? -PI / 2 : PI / 2; s.position.x = side === 'L' ? W / 2 : -W / 2;
+    if (o.both) { const q = wall(D, H, o.sideMat || wallMat, o.other); q.rotation.y = side === 'L' ? PI / 2 : -PI / 2; q.position.x = side === 'L' ? -W / 2 : W / 2; R.add(q); }
     /* Schattenfugen an den Kanten */
     R.add(f, c, b, s, blob(0, -D / 2, W * .62, .75, .01, 1.1), blob(side === 'L' ? W / 2 : -W / 2, 0, 1.1, .75, .011, D * .62));
   };
@@ -83,7 +87,23 @@
   const wallAt = (R, o, along, y) => { const { W, D, side } = R.o; o.position.set(side === 'L' ? W / 2 - .02 : -W / 2 + .02, y, along); o.rotation.y = side === 'L' ? -PI / 2 : PI / 2; return R.add(o); };
   const picLamp = (R, x, y, z, ry, color = 0xffc27a) => { const m = K.std(); const g = at(group(limb([0, 0, 0], [0, .1, .26], .012, .012, m.brass), limb([-.2, .1, .26], [.2, .1, .26], .03, .03, m.brass), box(.36, .012, .03, K.glow(color, 1.1), 0, .065, .26)), x, y, z, ry); R.add(g, halo(x + Math.sin(ry) * .3, y, z + Math.cos(ry) * .3, 1.1, color, .22)); };
 
-  GS.buildRooms = () => {
+  /* Abschluss: Blickpunkte für Vergleichsbilder, Zurücksetzen, Takt */
+  const finish = rooms => {
+    for (const R of rooms) {
+      R.scene.updateMatrixWorld(true);
+      for (const c of R.changes) {
+        const hid = !c.target.visible; if (hid) c.target.visible = true;
+        const b = new T.Box3().setFromObject(c.target); c.center = b.getCenter(new T.Vector3()); c.size = b.getSize(new T.Vector3()).length(); if (hid) c.target.visible = false;
+      }
+      R.reset = () => R.changes.forEach(c => c.off());
+      R.step = t => { for (const f of R.steps) f(t); };
+    }
+    return rooms;
+  };
+  GS.bau = { start, wall, shell, passage, archTrim, vase, bench, post, rope, longcase, palm, deskLamp, windowPane, vitrine, sheet, wallAt, picLamp, finish };
+  GS.places = {};
+
+  GS.places.museum = () => {
     const S = K.std(), rooms = [];
 
     /* ================= 1  Eingangshalle ================= */
@@ -315,15 +335,6 @@
       rooms.push(R);
     }
 
-    for (const R of rooms) {
-      R.scene.updateMatrixWorld(true);
-      for (const c of R.changes) { /* Blickpunkt für den Vorher-nachher-Vergleich */
-        const hid = !c.target.visible; if (hid) c.target.visible = true;
-        const b = new T.Box3().setFromObject(c.target); c.center = b.getCenter(new T.Vector3()); c.size = b.getSize(new T.Vector3()).length(); if (hid) c.target.visible = false;
-      }
-      R.reset = () => R.changes.forEach(c => c.off());
-      R.step = t => { for (const f of R.steps) f(t); };
-    }
-    return rooms;
+    return finish(rooms);
   };
 })();
